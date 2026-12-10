@@ -1,0 +1,39 @@
+{
+    "experiment": "post_training_threshold_tuning",
+    "dataset": "ChestMNIST",
+    "checkpoint": "baseline_128_epoch2.pth",
+    "model": "ResNet-18",
+    "image_size": 128,
+    "model_retrained": false,
+    "validation_samples": 11219,
+    "test_samples": 22433,
+    "optimization_split": "validation",
+    "evaluation_split": "test",
+    "optimization_metric": "macro_f1",
+    "test_results": {
+        "baseline": {
+            "AUROC": 0.8064694302539778,
+            "Precision": 0.30914351082264613,
+            "Recall": 0.07672266128922507,
+            "F1": 0.11081993733133107
+        },
+        "global_tuned": {
+            "AUROC": 0.8064694302539778,
+            "Precision": 0.2095599502523409,
+            "Recall": 0.3428426214278682,
+            "F1": 0.23850612656966236
+        },
+        "class_specific_tuned": {
+            "AUROC": 0.8064694302539778,
+            "Precision": 0.2174861959943721,
+            "Recall": 0.3492062412630565,
+            "F1": 0.2622810678692895
+        }
+    },
+    "class_specific_improvements": {
+        "recall_absolute": 0.27248357997383144,
+        "f1_absolute": 0.15146113053795845,
+        "recall_multiplier": 4.551539732786863,
+        "f1_multiplier": 2.3667317829743735
+    }
+}

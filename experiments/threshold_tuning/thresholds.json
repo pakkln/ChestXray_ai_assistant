@@ -1,0 +1,50 @@
+{
+    "checkpoint": "baseline_128_epoch2.pth",
+    "epoch": 2,
+    "image_size": 128,
+    "num_classes": 14,
+    "class_names": [
+        "atelectasis",
+        "cardiomegaly",
+        "effusion",
+        "infiltration",
+        "mass",
+        "nodule",
+        "pneumonia",
+        "pneumothorax",
+        "consolidation",
+        "edema",
+        "emphysema",
+        "fibrosis",
+        "pleural",
+        "hernia"
+    ],
+    "optimization_split": "validation",
+    "optimization_metric": "macro_f1",
+    "search_range": {
+        "min": 0.01,
+        "max": 0.99,
+        "step": 0.01
+    },
+    "baseline_threshold": 0.5,
+    "global_threshold": 0.16,
+    "class_thresholds": {
+        "atelectasis": 0.18,
+        "cardiomegaly": 0.15,
+        "effusion": 0.33,
+        "infiltration": 0.23,
+        "mass": 0.16,
+        "nodule": 0.16,
+        "pneumonia": 0.04,
+        "pneumothorax": 0.19,
+        "consolidation": 0.16,
+        "edema": 0.26,
+        "emphysema": 0.15,
+        "fibrosis": 0.07,
+        "pleural": 0.11,
+        "hernia": 0.01
+    },
+    "comparison_operator": ">=",
+    "validation_auroc": 0.8078250965778511,
+    "model_retrained": false
+}

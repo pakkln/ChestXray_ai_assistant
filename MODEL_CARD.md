@@ -13,7 +13,7 @@
 | Input channels | 3, converted from grayscale |
 | Output dimensions | 14 |
 | Output activation | Sigmoid |
-| Loss function | BCEWithLogitsLoss |
+| Loss function | Unweighted BCEWithLogitsLoss |
 | Selected checkpoint | baseline_128_epoch2.pth |
 | Selected epoch | 2 |
 | Model status | Research prototype |
@@ -87,7 +87,7 @@ Two training approaches were investigated:
 
 The final model was selected using validation performance. The selected checkpoint was the unweighted BCE model from epoch 2.
 
-The held-out test set was reserved for final evaluation.
+The official test set was used for the original evaluation and the subsequent frozen-threshold comparison; its labels were not used to select thresholds.
 
 ## 5. Evaluation Results
 
@@ -97,7 +97,7 @@ The held-out test set was reserved for final evaluation.
 |---|---:|
 | Macro AUROC | 0.807825 |
 
-### Held-Out Test Performance
+### Original Held-Out Test Performance (Threshold = 0.5)
 
 | Metric | Value |
 |---|---:|
@@ -109,9 +109,54 @@ The held-out test set was reserved for final evaluation.
 
 Macro metrics assign equal importance to each finding when calculating the average.
 
-Although the model demonstrates ranking capability, its low macro recall and F1-score indicate substantial limitations in threshold-based classification.
+The original model demonstrates ranking capability, but its low baseline macro recall and F1 motivated a subsequent post-training threshold experiment.
 
 The reported AUROC should not be interpreted as classification accuracy or clinical effectiveness.
+
+### Post-Training Threshold Optimization
+
+The epoch-2 checkpoint was restored without modifying model weights. The original validation AUROC (0.807825) and original test baseline metrics were reproduced. A shared global threshold was selected by maximizing validation macro F1, and 14 class-specific thresholds were selected by maximizing each finding's validation F1. The search covered 0.01–0.99 in increments of 0.01, selecting the first maximum in the event of a tie. Thresholds were frozen before subsequent test evaluation. A prediction is positive when its sigmoid score is greater than or equal to the corresponding threshold.
+
+All configurations used identical inference scores. The official validation split (11,219 images) was used for threshold selection; the official test split (22,433 images) was used for evaluation only. This is a subsequent evaluation of the same previously evaluated test split, not independent external validation.
+
+| Metric | Baseline validation | Global validation | Class-specific validation |
+|---|---:|---:|---:|
+| Macro AUROC | 0.8078 | 0.8078 | 0.8078 |
+| Macro Precision | 0.2975 | 0.1981 | 0.2203 |
+| Macro Recall | 0.0652 | 0.3454 | 0.3576 |
+| Macro F1-score | 0.0948 | 0.2355 | 0.2682 |
+
+| Metric | Baseline test | Global test | Class-specific test |
+|---|---:|---:|---:|
+| Macro AUROC | 0.8065 | 0.8065 | 0.8065 |
+| Macro Precision | 0.3091 | 0.2096 | 0.2175 |
+| Macro Recall | 0.0767 | 0.3428 | 0.3492 |
+| Macro F1-score | 0.1108 | 0.2385 | 0.2623 |
+
+Class-specific tuning increased test macro recall by 27.25 percentage points and macro F1 by 15.15 percentage points, at the cost of a 9.17 percentage-point reduction in macro precision. AUROC was unchanged.
+
+### Frozen Threshold Configuration
+
+The baseline threshold is 0.50 and the optimized global threshold is 0.16.
+
+| Finding (dataset label order) | Class-specific threshold |
+|---|---:|
+| Atelectasis | 0.18 |
+| Cardiomegaly | 0.15 |
+| Effusion | 0.33 |
+| Infiltration | 0.23 |
+| Mass | 0.16 |
+| Nodule | 0.16 |
+| Pneumonia | 0.04 |
+| Pneumothorax | 0.19 |
+| Consolidation | 0.16 |
+| Edema | 0.26 |
+| Emphysema | 0.15 |
+| Fibrosis | 0.07 |
+| Pleural Thickening (`pleural`) | 0.11 |
+| Hernia | 0.01 |
+
+The machine-readable configuration is stored in [thresholds.json](experiments/threshold_tuning/thresholds.json). See [experiment artifacts](experiments/threshold_tuning/) for the search results, per-class test metrics and reproducibility evidence.
 
 ## 6. Explainability
 
@@ -140,9 +185,13 @@ ChestMNIST inherits labels automatically extracted from radiology reports. These
 
 Images are processed at 128 × 128 pixels. Downsampling can remove fine anatomical details and subtle abnormalities.
 
-### Low Threshold-Based Recall
+### Limited Threshold-Based Performance
 
-The measured macro recall of 0.0767 indicates that many positive findings are missed under the evaluated classification setup.
+Macro recall increased from 0.0767 to 0.3492 after class-specific tuning, but many annotated positive findings are still missed. Macro precision decreased from 0.3091 to 0.2175. These results do not establish clinical suitability.
+
+### Threshold Selection Limitations
+
+Thresholds were optimized for validation F1, not clinical error costs. Rare findings may have unstable thresholds: hernia had only 41 positive validation samples and its selected threshold was at the lower search boundary. Thresholds may not transfer to other datasets or clinical populations. Threshold tuning does not calibrate scores or improve the underlying ranking ability.
 
 ### Lack of Calibration
 
@@ -176,13 +225,15 @@ Both interfaces share image decoding, preprocessing, and inference components.
 
 Automated tests and smoke tests support software reliability but do not establish clinical safety.
 
+The tuned decision policy has been evaluated offline. Its integration into the deployed FastAPI and Gradio inference pipeline has not yet been verified. Existing software test results do not verify the new threshold configuration.
+
 ## 9. Future Improvements
 
-- Validation-based class-specific threshold selection.
+- Integrate and test the frozen class-specific thresholds in the shared inference pipeline.
 - Further investigation of class imbalance.
 - Probability calibration.
 - Higher-resolution image experiments.
-- Detailed per-class error analysis.
+- Further per-class error analysis, including false-positive and false-negative review.
 - Subgroup and fairness evaluation.
 - External dataset validation.
 - More comprehensive DICOM compatibility testing.
