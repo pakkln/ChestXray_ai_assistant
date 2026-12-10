@@ -2,8 +2,11 @@ import os
 import gradio as gr
 
 from app.model import load_model
-from app.inference import predict_image
-
+from app.inference import (
+    predict_image,
+    load_thresholds,
+    classify_scores,
+)
 from pathlib import Path
 
 from app.image_io import (
@@ -21,12 +24,14 @@ MODEL_PATH = os.getenv(
     "checkpoints/baseline_128_epoch2.pth",
 )
 model = load_model(MODEL_PATH)
+thresholds = load_thresholds()
 
 CUSTOM_CSS = """
 .gradio-container {
-    max-width: 1500px !important;
+    max-width: 1600px !important;
     margin: auto !important;
 }
+
 #image-panel img, #cam-panel img {
     object-fit: contain !important;
 }
@@ -61,6 +66,23 @@ def run_prediction(file_path, selected_class):
         ) from exc
 
     scores = predict_image(model, image)
+    predictions = classify_scores(scores, thresholds)
+
+    results = [
+        [
+            name.replace("_", " ").title(),
+            round(scores[name], 4),
+            thresholds[name],
+            "Positive" if predictions[name] == 1 else "Negative"
+        ]
+        for name in sorted(
+            CLASS_NAMES,
+            key=lambda name: scores[name],
+            reverse=True
+        )
+    ]
+
+    results.sort(key=lambda row: row[1], reverse=True)
 
     class_idx = CLASS_NAMES.index(selected_class)
 
@@ -75,15 +97,7 @@ def run_prediction(file_path, selected_class):
 
     overlay = create_overlay(image, cam)
 
-    sorted_scores = dict(
-        sorted(
-            scores.items(),
-            key=lambda item: item[1],
-            reverse=True,
-        )
-    )
-
-    return sorted_scores, image, overlay
+    return results, image, overlay
 
 
 
@@ -94,17 +108,21 @@ with gr.Blocks(
 ) as demo:
 
     gr.Markdown("""
-    ## Chest X-ray AI Assistant
-    **ResNet-18 | ChestMNIST | 14 findings**
+        # Chest X-ray AI Assistant
 
-    Research and education only. Not for clinical use.
-    Scores are uncalibrated model outputs.
-    """)
+        ResNet-18 · ChestMNIST · 14 Findings
+
+        **Test AUROC: 0.8065 · Recall: 0.3492 · F1: 0.2623**
+
+        Validation-optimized class-specific thresholds.
+
+        *Research and education only. Scores are uncalibrated.*
+        """)
 
     with gr.Row(equal_height=False):
 
         # LEFT: Upload and original image
-        with gr.Column(scale=1, min_width=260):
+        with gr.Column(scale=3, min_width=260):
             image_input = gr.File(
                 label="Upload PNG or DICOM",
                 file_types=[".png", ".dcm"],
@@ -124,14 +142,23 @@ with gr.Blocks(
             )
 
         # MIDDLE: Model scores
-        with gr.Column(scale=1, min_width=260):
-            scores_output = gr.Label(
-                label="Model Scores",
-                num_top_classes=14,
+        with gr.Column(scale=5, min_width=440):
+            scores_output = gr.Dataframe(
+                headers=[
+                    "Finding",
+                    "Score",
+                    "Cutoff",
+                    "Prediction",
+                ],
+                datatype=["str", "number", "number", "str"],
+                label="Classification Results",
+                interactive=False,
+                wrap=False,
+                max_height=650,
             )
 
         # RIGHT: Grad-CAM
-        with gr.Column(scale=1, min_width=260):
+        with gr.Column(scale=3, min_width=260):
             class_selector = gr.Dropdown(
                 choices=CLASS_NAMES,
                 value="effusion",

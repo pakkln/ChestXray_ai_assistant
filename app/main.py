@@ -1,12 +1,14 @@
 from contextlib import asynccontextmanager
-from io import BytesIO
 import os
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from PIL import Image, UnidentifiedImageError
 
 from app.model import load_model
-from app.inference import predict_image
+from app.inference import (
+    predict_image,
+    load_thresholds,
+    classify_scores,
+)
 
 from app.image_io import (
     decode_image,
@@ -19,14 +21,17 @@ MODEL_PATH = os.getenv(
     "checkpoints/baseline_128_epoch2.pth"
 )
 
-MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MB
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.model = load_model(MODEL_PATH)
+
+    app.state.thresholds = load_thresholds()
+
     yield
+
     app.state.model = None
+    app.state.thresholds = None
 
 
 app = FastAPI(
@@ -39,8 +44,6 @@ app = FastAPI(
 @app.get("/health")
 def health():
     return {"status": "ok"}
-
-
 
 
 @app.post("/predict")
@@ -65,12 +68,19 @@ async def predict(file: UploadFile = File(...)):
 
     scores = predict_image(app.state.model, image)
 
+    predictions = classify_scores(
+        scores,
+        app.state.thresholds
+    )
+
     return {
         "model": "baseline_128_epoch2",
         "scores": scores,
+        "threshold_strategy": "class_specific",
+        "thresholds": app.state.thresholds,
+        "predictions": predictions,
         "disclaimer": (
             "Research and education only. "
             "Not for clinical diagnosis."
         ),
     }
-

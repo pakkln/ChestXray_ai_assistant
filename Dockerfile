@@ -1,3 +1,4 @@
+
 FROM python:3.12-slim
 
 WORKDIR /app
@@ -12,6 +13,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
+
+COPY experiments/threshold_tuning/thresholds.json \
+     ./experiments/threshold_tuning/thresholds.json
 
 RUN useradd --create-home appuser
 

@@ -225,11 +225,13 @@ Both interfaces share image decoding, preprocessing, and inference components.
 
 Automated tests and smoke tests support software reliability but do not establish clinical safety.
 
-The tuned decision policy has been evaluated offline. Its integration into the deployed FastAPI and Gradio inference pipeline has not yet been verified. Existing software test results do not verify the new threshold configuration.
+The frozen class-specific decision policy is integrated into the shared inference pipeline. FastAPI returns uncalibrated scores, thresholds and binary decisions; Gradio displays the same types of outputs alongside Grad-CAM. The configuration is loaded from `experiments/threshold_tuning/thresholds.json`, with dataset label `pleural` mapped to application label `pleural_thickening`. The Docker image includes the frozen configuration.
+
+All 27 automated tests passed locally under Python 3.12.6, including threshold loading, classification boundaries and API checks. Both Docker services started successfully, the API health endpoint responded successfully, and threshold loading was verified inside the API container. The reported classification metrics remain offline ChestMNIST benchmark results, not clinical or live deployment performance.
 
 ## 9. Future Improvements
 
-- Integrate and test the frozen class-specific thresholds in the shared inference pipeline.
+- Expand end-to-end regression tests for threshold-based decisions across both interfaces and containerized execution.
 - Further investigation of class imbalance.
 - Probability calibration.
 - Higher-resolution image experiments.

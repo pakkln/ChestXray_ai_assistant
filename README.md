@@ -4,11 +4,39 @@ An end-to-end medical imaging AI application for multi-label chest X-ray classif
 
 **Research and education only. Not intended for clinical diagnosis.**
 
+**0.8065 test macro AUROC · 4.55× baseline macro recall · 2.37× baseline macro F1 · 27 passing automated tests**
+
+The class-specific decision policy improved test macro recall from 7.67% to 34.92% and macro F1 from 0.1108 to 0.2623, without retraining. Macro precision decreased from 0.3091 to 0.2175.
+
 ## Overview
 
 This project demonstrates the complete machine learning engineering workflow, from dataset exploration and model training to evaluation, explainability, automated testing, and containerized deployment.
 
 The model produces scores for 14 chest X-ray findings using the ChestMNIST dataset.
+
+## Application Demo
+### Video Demonstration
+
+<!-- Replace this comment with the updated demo video link after publication. -->
+
+### Multi-label Prediction and Grad-CAM
+
+![Prediction and Grad-CAM](assets/prediction.png)
+
+The interactive application displays 14 finding scores, frozen thresholds and binary decisions alongside a class-specific Grad-CAM visualization. Positive decisions do not confirm disease, and negative decisions do not rule it out.
+
+<details>
+<summary>View additional application screenshots</summary>
+
+### Gradio Interface
+
+![Gradio Interface](assets/interface.png)
+
+### FastAPI Inference
+
+![FastAPI Response](assets/api.png)
+
+</details>
 
 ## Features
 
@@ -86,7 +114,7 @@ Effusion had the highest class-specific test F1 in the comparison. Pneumonia and
 
 The [threshold-tuning experiment](experiments/threshold_tuning/) contains the notebook, frozen threshold configuration, validation search results, baseline verification, test metrics and visualizations. See [thresholds.json](experiments/threshold_tuning/thresholds.json) for the exact class order and thresholds.
 
-These are offline benchmark results on the previously evaluated official test split, not a new independent test cohort. Test labels were not used for threshold selection. Integration of the tuned decision policy into FastAPI and Gradio has not yet been verified. The improved metrics do not establish clinical reliability.
+These are offline benchmark results on the previously evaluated official test split, not a new independent test cohort. Test labels were not used for threshold selection. The frozen class-specific decision policy is integrated into the shared inference pipeline used by FastAPI and Gradio. Local automated tests passed, and Docker startup, API health, and threshold loading in the API container were verified. The improved metrics do not establish clinical reliability.
 
 ## System Architecture
 
@@ -101,14 +129,18 @@ flowchart TD
     G[Trained Checkpoint] --> F
     F --> H[14 Logits]
     H --> I[Sigmoid Scores]
+    I --> N[Class-specific Decision Logic]
+    T[Frozen thresholds.json] --> N
     I --> J[JSON Response]
     I --> K[Gradio Results]
+    N --> J
+    N --> K
     F --> L[Class-specific Grad-CAM]
     C --> L
     L --> M[Heatmap Overlay]
 ```
 
-Both application interfaces reuse the same image decoding, preprocessing, model loading, and prediction functions to reduce duplication and maintain consistent inference behavior.
+Both application interfaces reuse the same image decoding, preprocessing, model loading, prediction functions, and threshold-based decision logic to reduce duplication and maintain consistent inference behavior.
 
 ## Repository Structure
 
@@ -158,17 +190,22 @@ python -m pip install -r requirements.txt
 
 ### Model Checkpoint
 
-Download `baseline_128_epoch2.pth` from [GitHub Releases](https://github.com/pakkln/ChestXray_ai_assistant/releases).
+Download `baseline_128_epoch2.pth` from [GitHub Releases](https://github.com/pakkln/ChestXray_ai_assistant/releases) and place it at:
 
-Place the downloaded checkpoint at:
+```text
+checkpoints/baseline_128_epoch2.pth
+```
 
-`checkpoints/baseline_128_epoch2.pth`
+The checkpoint contains the trained model weights and configuration.
 
-The checkpoint contains the trained ResNet-18 model weights and configuration. No additional training is required to run inference.
+The checkpoint is required before starting either application interface. No retraining is required.
 
-See the [checkpoint documentation](checkpoints/README.md) for model details and checksum verification.
+Verify its SHA-256 checksum from the repository root:
 
-The checkpoint is required before starting either application interface.
+```bash
+shasum -a 256 -c checkpoints/SHA256SUMS.txt
+```
+
 ## Running Locally
 
 ### Gradio Demo
@@ -179,7 +216,7 @@ python -m app.demo
 
 Open http://127.0.0.1:7860.
 
-The interface supports image upload, 14 finding scores, and class-specific Grad-CAM visualization.
+The interface supports image upload, a table of 14 finding scores, class-specific thresholds and binary decisions, and class-specific Grad-CAM visualization.
 
 ### FastAPI
 
@@ -206,7 +243,7 @@ curl -X POST \
   http://127.0.0.1:8000/predict
 ```
 
-The response contains the model identifier, 14 finding scores, and a research-use disclaimer.
+The response contains the model identifier (`model`), uncalibrated finding `scores`, `threshold_strategy`, `thresholds`, binary `predictions` (0 or 1), and a research-use `disclaimer`.
 
 ## Docker Deployment
 
@@ -241,8 +278,8 @@ Run automated tests:
 python -m pytest -q
 ```
 
-The automated test suite contains 22 passing tests covering image decoding, input validation, preprocessing, model inference, API endpoints, and Gradio input handling. All 22 tests passed in an isolated Python 3.12.6 virtual environment.
-PNG predictions were also checked for consistency between FastAPI and Gradio. Limited DICOM decoding was evaluated using a synthetic DICOM smoke test.
+The automated test suite contains **27 passing tests** covering image decoding, input validation, preprocessing, model inference, API endpoints, Gradio input handling, and threshold loading and classification logic. All 27 tests passed in a Python 3.12.6 virtual environment (5.14 seconds, one dependency deprecation warning).
+Earlier smoke tests checked PNG prediction consistency between FastAPI and Gradio and limited DICOM decoding using a synthetic DICOM image. After threshold integration, both Docker services started successfully, the API health endpoint returned `{"status":"ok"}`, and all 14 thresholds loaded correctly inside the API container. These software checks do not establish clinical validity.
 
 ## Image Input Support
 
@@ -291,28 +328,3 @@ See [MODEL_CARD.md](MODEL_CARD.md) for detailed
 model specifications, evaluation results, dataset
 limitations, intended use, and medical safety
 considerations.
-
-## Application Demo
-
-### Video Demonstration
-
-https://youtu.be/PuG1CaECEPw
-
-### Multi-label Prediction and Grad-CAM
-
-![Prediction and Grad-CAM](assets/prediction.png)
-
-The interactive application displays 14 finding scores alongside a class-specific Grad-CAM visualization.
-
-<details>
-<summary>View additional application screenshots</summary>
-
-### Gradio Interface
-
-![Gradio Interface](assets/interface.png)
-
-### FastAPI Inference
-
-![FastAPI Response](assets/api.png)
-
-</details>

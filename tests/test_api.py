@@ -54,6 +54,25 @@ def test_valid_prediction():
 
     assert "disclaimer" in data
 
+    assert data["threshold_strategy"] == "class_specific"
+
+    thresholds = data["thresholds"]
+    predictions = data["predictions"]
+
+    assert list(thresholds.keys()) == CLASS_NAMES
+    assert list(predictions.keys()) == CLASS_NAMES
+
+    assert thresholds["effusion"] == 0.33
+    assert thresholds["hernia"] == 0.01
+    assert thresholds["pleural_thickening"] == 0.11
+
+    for name in CLASS_NAMES:
+        assert predictions[name] in [0, 1]
+
+        assert predictions[name] == int(
+            scores[name] >= thresholds[name]
+        )
+
 
 
 def test_invalid_prediction():
