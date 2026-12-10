@@ -296,7 +296,7 @@ considerations.
 
 ### Video Demonstration
 
-https://youtu.be/d3JCBOhFRgs
+https://youtu.be/PuG1CaECEPw
 
 ### Multi-label Prediction and Grad-CAM
 
