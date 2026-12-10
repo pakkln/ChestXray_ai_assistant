@@ -158,16 +158,17 @@ python -m pip install -r requirements.txt
 
 ### Model Checkpoint
 
-Place the trained checkpoint at:
+Download `baseline_128_epoch2.pth` from [GitHub Releases](https://github.com/pakkln/ChestXray_ai_assistant/releases).
 
-```text
-checkpoints/baseline_128_epoch2.pth
-```
+Place the downloaded checkpoint at:
 
-The checkpoint contains the trained model weights and configuration.
+`checkpoints/baseline_128_epoch2.pth`
+
+The checkpoint contains the trained ResNet-18 model weights and configuration. No additional training is required to run inference.
+
+See the [checkpoint documentation](checkpoints/README.md) for model details and checksum verification.
 
 The checkpoint is required before starting either application interface.
-
 ## Running Locally
 
 ### Gradio Demo
